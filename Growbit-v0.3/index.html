@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d1b2f">
+<meta name="description" content="A virtual pet that grows when you do.">
+<title>Growbit</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  :root{
+    --bg:#1d1b2f; --panel:#2a2742; --panel2:#35314f; --ink:#f3efe2; --muted:#a9a3c4;
+    --shell:#e9e3d2; --shell-dark:#cfc6ad; --lcd:#a9b58a; --lcd-on:#1f2b19; --lcd-ghost:#9ca97d;
+    --body:#e4572e; --mind:#3a86ff; --care:#2a9d8f; --social:#f4a261; --gold:#ffd166;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; background:var(--bg); color:var(--ink);
+    font-family: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace; }
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  .wrap{max-width:480px; margin:0 auto; padding:12px 14px 0}
+  button{font:inherit; color:inherit; cursor:pointer}
+  /* Device */
+  .device{background:linear-gradient(160deg,var(--shell),var(--shell-dark)); border-radius:28px 28px 40px 40px;
+    padding:14px 14px 16px; box-shadow:0 10px 0 #0003, inset 0 -6px 0 #0001, inset 0 3px 0 #fff8; color:#3b3527}
+  .device-top{display:flex; justify-content:space-between; align-items:baseline; padding:0 6px 8px; font-weight:700}
+  .device-top .nm{font-size:15px; letter-spacing:.5px}
+  .device-top .st{font-size:11px; opacity:.75; text-transform:uppercase; letter-spacing:1px}
+  .lcd-frame{background:#4a4636; border-radius:12px; padding:10px; box-shadow:inset 0 3px 8px #0007}
+  canvas#lcd{width:100%; aspect-ratio:48/32; display:block; image-rendering:pixelated; image-rendering:crisp-edges;
+    border-radius:4px; background:var(--lcd)}
+  .say{margin:10px 4px 0; min-height:2.6em; font-size:13px; line-height:1.3; color:#3b3527}
+  .device-btns{display:flex; gap:10px; justify-content:center; margin-top:10px}
+  .dbtn{flex:1; border:none; border-radius:999px; padding:10px 0; background:#5b546f; color:#fff; font-size:12px;
+    font-weight:700; letter-spacing:.5px; box-shadow:0 4px 0 #3a3549}
+  .dbtn:active{transform:translateY(3px); box-shadow:0 1px 0 #3a3549}
+  .dbtn:disabled{opacity:.45}
+  /* meters */
+  .meters{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0 4px}
+  .meter{background:var(--panel); border-radius:12px; padding:9px 11px}
+  .meter .lbl{font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px}
+  .hearts{font-size:18px; letter-spacing:2px; margin-top:2px}
+  .lvl{background:var(--panel); border-radius:12px; padding:9px 11px; margin-top:10px}
+  .lvl-row{display:flex; justify-content:space-between; font-size:12px; color:var(--muted)}
+  .bar{height:10px; background:#15131f; border-radius:99px; overflow:hidden; margin-top:6px}
+  .bar > i{display:block; height:100%; background:linear-gradient(90deg,var(--gold),#ff9f1c); border-radius:99px; transition:width .4s}
+  /* tabs */
+  .tab{display:none; padding-top:14px}
+  .tab.on{display:block}
+  h2{font-size:15px; margin:4px 0 10px; letter-spacing:.5px}
+  h2 small{color:var(--muted); font-weight:400; font-size:11px; margin-left:6px}
+  .card{background:var(--panel); border-radius:14px; padding:12px; margin-bottom:10px}
+  .row{display:flex; align-items:center; gap:10px}
+  .grow{flex:1; min-width:0}
+  .chip{display:inline-block; font-size:10px; font-weight:700; padding:2px 7px; border-radius:99px; color:#111;
+    text-transform:uppercase; letter-spacing:.5px}
+  .chip.body{background:var(--body)} .chip.mind{background:var(--mind); color:#fff} .chip.care{background:var(--care); color:#fff} .chip.social{background:var(--social)}
+  .habit .t{font-size:14px} .habit .s{font-size:11px; color:var(--muted); margin-top:3px}
+  .pips{display:flex; gap:3px; margin-top:6px; flex-wrap:wrap}
+  .pips i{width:14px; height:6px; border-radius:2px; background:#15131f}
+  .pips i.f{background:var(--gold)}
+  .habit.done{opacity:.6}
+  .go{border:none; background:var(--gold); color:#222; font-weight:800; border-radius:12px; min-width:52px; height:44px; font-size:18px;
+    box-shadow:0 3px 0 #b8892a}
+  .go:active{transform:translateY(2px); box-shadow:0 1px 0 #b8892a}
+  .go:disabled{background:#4a4562; color:#8b85a6; box-shadow:none}
+  .mini{border:none; background:var(--panel2); border-radius:10px; width:34px; height:34px; color:var(--muted)}
+  input,select{font:inherit; background:#15131f; color:var(--ink); border:1px solid #3d3858; border-radius:10px; padding:10px; width:100%}
+  .form{display:grid; gap:8px}
+  .form .two{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .primary{border:none; background:var(--gold); color:#222; font-weight:800; border-radius:12px; padding:12px; width:100%}
+  .ghost{border:1px solid #4a4562; background:transparent; border-radius:12px; padding:10px 12px; color:var(--ink)}
+  .empty{color:var(--muted); font-size:13px; text-align:center; padding:14px}
+  /* stats */
+  .stat{display:grid; grid-template-columns:96px 1fr 40px; align-items:center; gap:8px; font-size:12px; margin:7px 0}
+  .stat .bar > i.body{background:var(--body)} .stat .bar > i.mind{background:var(--mind)}
+  .stat .bar > i.care{background:var(--care)} .stat .bar > i.social{background:var(--social)}
+  .kv{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .kv div{background:var(--panel2); border-radius:10px; padding:8px 10px; font-size:12px}
+  .kv b{display:block; font-size:16px; margin-top:2px}
+  .dex{display:grid; grid-template-columns:repeat(4,1fr); gap:8px}
+  .dex div{background:var(--lcd); border-radius:8px; padding:4px; text-align:center; color:var(--lcd-on); font-size:9px; font-weight:700}
+  .dex canvas{width:100%; aspect-ratio:1; image-rendering:pixelated; display:block}
+  .dex .stage{color:#3a4a2f; font-weight:400}
+  .log{font-size:12px; color:var(--muted); line-height:1.6; max-height:220px; overflow:auto}
+  /* training */
+  .train-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .tbtn{border:none; border-radius:12px; padding:14px 8px; font-weight:800; color:#111}
+  .tbtn small{display:block; font-weight:400; font-size:11px; margin-top:3px}
+  .tbtn:disabled{opacity:.4}
+  .meterbox{position:relative; height:46px; background:#15131f; border-radius:12px; overflow:hidden; margin:12px 0}
+  .zone{position:absolute; top:0; bottom:0; background:#2a9d8f66}
+  .zone i{position:absolute; top:0; bottom:0; left:33%; width:34%; background:#2a9d8fcc}
+  .needle{position:absolute; top:4px; bottom:4px; width:6px; margin-left:-3px; background:var(--gold); border-radius:3px}
+  /* nav */
+  nav{position:fixed; left:0; right:0; bottom:0; background:#15131fee; backdrop-filter:blur(8px);
+    padding:8px 8px calc(8px + env(safe-area-inset-bottom)); display:flex; justify-content:center; gap:4px; border-top:1px solid #2f2b47}
+  nav button{flex:1; max-width:96px; border:none; background:transparent; color:var(--muted); font-size:11px; padding:6px 0; border-radius:10px}
+  nav button b{display:block; font-size:18px; margin-bottom:2px}
+  nav button.on{background:var(--panel); color:var(--ink)}
+  .toast{position:fixed; left:50%; top:16px; transform:translateX(-50%) translateY(-120%); background:var(--gold); color:#222;
+    padding:10px 16px; border-radius:12px; font-weight:800; font-size:13px; transition:transform .3s; z-index:50; max-width:90vw; text-align:center}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .modal{position:fixed; inset:0; background:#000a; display:none; align-items:center; justify-content:center; z-index:40; padding:20px}
+  .modal.on{display:flex}
+  .modal .card{max-width:380px; width:100%}
+  .hint{font-size:12px; color:var(--muted); line-height:1.5}
+  /* arena */
+  .arena-top{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px}
+  .arena-top div{background:var(--panel); border-radius:12px; padding:9px 10px; font-size:11px; color:var(--muted)}
+  .arena-top b{display:block; font-size:18px; color:var(--ink); margin-top:2px}
+  .cup .t{font-size:14px; font-weight:700} .cup .s{font-size:11px; color:var(--muted); margin-top:3px; line-height:1.5}
+  .bigcode{font-size:34px; font-weight:800; letter-spacing:8px; text-align:center; color:var(--gold); padding:6px 0}
+  .code{font-size:11px; word-break:break-all; background:#15131f; border-radius:10px; padding:10px; color:var(--gold); user-select:all}
+  .bag{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .bag .card{margin:0; padding:10px}
+  .bag .n{font-size:13px; font-weight:700} .bag .d{font-size:11px; color:var(--muted); margin:2px 0 8px}
+  .bag button{width:100%; padding:7px}
+  .typeline{font-size:11px; color:var(--muted); text-align:center; margin-top:8px}
+  /* battle */
+  #battle{position:fixed; inset:0; background:var(--bg); z-index:45; display:none; overflow:auto}
+  #battle.on{display:block}
+  .bwrap{max-width:480px; margin:0 auto; padding:14px}
+  .bhead{display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted); margin-bottom:8px}
+  canvas#bcv{width:100%; aspect-ratio:64/32; image-rendering:pixelated; display:block; border-radius:4px; background:var(--lcd)}
+  .hp{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px}
+  .hp > div{background:var(--panel); border-radius:12px; padding:8px 10px; font-size:12px}
+  .hp .bar{height:9px; margin-top:5px}
+  .hp .bar > i{background:#7bd389}
+  .hp .low > i{background:#e4572e}
+  .en{font-size:11px; color:var(--muted); margin-top:4px}
+  .blog{background:var(--panel); border-radius:12px; padding:10px; font-size:12px; line-height:1.6; min-height:72px; margin-top:10px}
+  .moves{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px}
+  .mv{border:none; border-radius:12px; padding:12px 6px; font-weight:800; color:#111; font-size:14px}
+  .mv small{display:block; font-weight:400; font-size:10px; margin-top:2px}
+  .mv:disabled{opacity:.35}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="device">
+    <div class="device-top"><span class="nm" id="petName">Growbit</span><span class="st" id="petStage">Egg</span></div>
+    <div class="lcd-frame"><canvas id="lcd" width="48" height="32"></canvas></div>
+    <div class="say" id="say">…</div>
+    <div class="device-btns">
+      <button class="dbtn" id="btnClean">CLEAN</button>
+      <button class="dbtn" id="btnPlay">PLAY</button>
+      <button class="dbtn" id="btnHeal">HEAL</button>
+    </div>
+  </div>
+
+  <div class="meters">
+    <div class="meter"><div class="lbl">Hunger</div><div class="hearts" id="hunger"></div></div>
+    <div class="meter"><div class="lbl">Joy</div><div class="hearts" id="joy"></div></div>
+  </div>
+  <div class="lvl">
+    <div class="lvl-row"><span id="lvlText">LV 1</span><span id="xpText">0 / 60 XP</span></div>
+    <div class="bar"><i id="xpBar" style="width:0%"></i></div>
+    <div class="lvl-row" style="margin-top:6px"><span id="evoHint"></span><span id="streakText"></span></div>
+  </div>
+
+  <!-- TODAY -->
+  <section class="tab on" id="tab-today">
+    <h2>Today's habits <small id="todayDate"></small></h2>
+    <div id="habitList"></div>
+    <details class="card"><summary style="cursor:pointer; font-size:13px">Add or remove habits</summary>
+      <div class="form" style="margin-top:10px">
+        <input id="hName" placeholder="e.g. Stretch for 5 minutes" maxlength="40">
+        <div class="two">
+          <select id="hCat"></select>
+          <select id="hTarget"><option value="1">Once a day</option><option value="2">2× a day</option><option value="3">3× a day</option><option value="4">4× a day</option><option value="6">6× a day</option><option value="8">8× a day</option></select>
+        </div>
+        <button class="primary" id="hAdd">Add habit</button>
+        <div id="habitEdit"></div>
+      </div>
+    </details>
+  </section>
+
+  <!-- TASKS -->
+  <section class="tab" id="tab-tasks">
+    <h2>Quests <small>tasks you set yourself</small></h2>
+    <div class="card form">
+      <input id="tName" placeholder="What needs doing?" maxlength="60">
+      <div class="two">
+        <select id="tCat"></select>
+        <select id="tSize"><option value="10">Small · 10 XP</option><option value="25" selected>Medium · 25 XP</option><option value="50">Large · 50 XP</option></select>
+      </div>
+      <div class="two">
+        <select id="tRepeat"><option value="once">One-off</option><option value="daily">Every day</option><option value="weekly">Every week</option></select>
+        <button class="primary" id="tAdd">Add quest</button>
+      </div>
+    </div>
+    <div id="taskList"></div>
+    <h2 style="margin-top:16px">Completed <small>last 10</small></h2>
+    <div id="doneList"></div>
+  </section>
+
+  <!-- ARENA -->
+  <section class="tab" id="tab-arena">
+    <div class="arena-top">
+      <div>Tickets<b id="aTickets">0</b></div>
+      <div>Record<b id="aRecord">0–0</b></div>
+      <div>Trophies<b id="aTrophies">0</b></div>
+    </div>
+    <p class="hint" style="margin:0 0 10px">You earn a ticket for every quest you finish, and two more for a full day of habits. Each tournament costs one ticket and one hunger heart.</p>
+    <h2>Tournaments</h2>
+    <div id="cupList"></div>
+
+    <h2 style="margin-top:16px">Live battle <small>online, in real time</small></h2>
+    <div class="card form" id="liveBox"></div>
+
+    <h2 style="margin-top:16px">VS friends <small>battle codes, works offline</small></h2>
+    <div class="card form">
+      <div class="hint">Your fighter code. Send it to a friend who has Growbit so they can battle your pet. Make a new one after your pet grows.</div>
+      <div class="code" id="myCode"></div>
+      <div class="two"><button class="ghost" id="shareCode">Share</button><button class="ghost" id="copyCode">Copy</button></div>
+    </div>
+    <div class="card form">
+      <input id="rivalCode" placeholder="Paste a friend's code (GB1-...)">
+      <button class="primary" id="addRival">Add rival</button>
+    </div>
+    <div id="rivalList"></div>
+
+    <h2 style="margin-top:16px">Bag</h2>
+    <div id="bagList"></div>
+
+    <h2 style="margin-top:16px">Training <small id="trainLeft"></small></h2>
+    <div class="card">
+      <p class="hint" style="margin-top:0">Pick a stat, then tap <b>HIT</b> when the marker is in the green. Hitting the bright middle gives the biggest boost. Quests are still the main way to grow, so training is capped each day.</p>
+      <div class="train-grid" id="trainPick"></div>
+      <div id="trainGame" style="display:none">
+        <div class="meterbox"><div class="zone" id="zone"><i></i></div><div class="needle" id="needle"></div></div>
+        <button class="primary" id="hitBtn" style="font-size:18px; padding:16px">HIT!</button>
+      </div>
+      <div id="trainResult" class="hint" style="text-align:center; margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <section class="tab" id="tab-stats">
+    <h2>Stats</h2>
+    <div class="card" id="statBars"></div>
+    <div class="card kv" id="kv"></div>
+    <h2>Evolution dex <small id="dexCount"></small></h2>
+    <div class="card"><div class="dex" id="dex"></div>
+      <p class="hint">Your highest stat decides which path your pet takes. Too many care mistakes before Champion leads to a Rogue form.</p></div>
+    <h2>Journal</h2>
+    <div class="card log" id="log"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="tab" id="tab-settings">
+    <h2>Settings</h2>
+    <div class="card form">
+      <label class="hint">Pet name</label><input id="sName" maxlength="16">
+      <div class="two">
+        <div><label class="hint">Bedtime</label><select id="sBed"></select></div>
+        <div><label class="hint">Wake up</label><select id="sWake"></select></div>
+      </div>
+      <button class="primary" id="sSave">Save</button>
+    </div>
+    <div class="card form">
+      <div class="row"><div class="grow"><b style="font-size:14px">Reminders</b><div class="hint">Water and hunger nudges while the app is open or recently used.</div></div>
+        <button class="ghost" id="sNotify">Turn on</button></div>
+      <div><label class="hint">Water reminder every</label>
+        <select id="sWater"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option><option value="0">Off</option></select></div>
+    </div>
+    <div class="card form">
+      <b style="font-size:14px">Backup</b>
+      <div class="hint">Your pet lives on this phone only. Export a backup now and then.</div>
+      <div class="two"><button class="ghost" id="sExport">Export</button><button class="ghost" id="sImport">Import</button></div>
+      <input type="file" id="sFile" accept="application/json" style="display:none">
+    </div>
+    <div class="card form" id="cloudBox"></div>
+    <div class="card form">
+      <button class="ghost" id="sReset" style="border-color:#e4572e; color:#ff8a65">Start over with a new egg</button>
+    </div>
+    <p class="hint" style="text-align:center">Growbit v0.3 · all sprites are original</p>
+  </section>
+</div>
+
+<nav id="nav">
+  <button data-tab="today" class="on"><b>☀</b>Today</button>
+  <button data-tab="tasks"><b>⚔</b>Quests</button>
+  <button data-tab="arena"><b>✦</b>Arena</button>
+  <button data-tab="stats"><b>▤</b>Stats</button>
+  <button data-tab="settings"><b>⚙</b>Settings</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<div id="battle"><div class="bwrap">
+  <div class="bhead"><span id="bTitle">Battle</span><span id="bRound"></span></div>
+  <div class="lcd-frame"><canvas id="bcv" width="64" height="32"></canvas></div>
+  <div class="hp">
+    <div><b id="bMeName">You</b> <span class="hint" id="bMeLv"></span><div class="bar" id="bMeBar"><i></i></div><div class="en" id="bMeHp"></div></div>
+    <div><b id="bFoeName">Foe</b> <span class="hint" id="bFoeLv"></span><div class="bar" id="bFoeBar"><i></i></div><div class="en" id="bFoeHp"></div></div>
+  </div>
+  <div class="blog" id="bLog"></div>
+  <div id="bMoves">
+    <div class="moves">
+      <button class="mv" style="background:var(--body)" data-move="strike">STRIKE<small>STR · steady hit</small></button>
+      <button class="mv" style="background:var(--mind); color:#fff" data-move="special" id="mvSpecial">BLAST<small>INT · costs 2 energy</small></button>
+      <button class="mv" style="background:var(--care); color:#fff" data-move="guard">GUARD<small>SPR · block and heal</small></button>
+      <button class="mv" style="background:var(--social)" data-move="trick">TRICK<small>CHA · stun the foe</small></button>
+    </div>
+    <button class="ghost" style="width:100%; margin-top:8px" data-move="potion" id="mvPotion">Use Battle Potion</button>
+    <button class="ghost" style="width:100%; margin-top:8px; display:none" id="bLeave">Leave battle</button>
+    <div class="typeline">Type edge: STR beats CHA · CHA beats INT · INT beats SPR · SPR beats STR</div>
+  </div>
+  <div id="bEnd" style="display:none; margin-top:10px">
+    <div class="card" id="bResult"></div>
+    <button class="primary" id="bNext">Continue</button>
+  </div>
+</div></div>
+
+<div class="modal" id="nameModal">
+  <div class="card form">
+    <h2 style="margin:0">A new egg!</h2>
+    <p class="hint" style="margin:0">It hatches when you finish your first habit or quest. Give it a name.</p>
+    <input id="firstName" maxlength="16" placeholder="Name">
+    <button class="primary" id="firstGo">Let's grow together</button>
+    <p class="hint" style="margin:0">Moving from another phone? Start here, then go to Settings and restore with your backup code.</p>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =========================================================
+   SPRITES: original 1-bit art. Most are written as the left
+   half and mirrored so each creature is symmetrical.
+   ========================================================= */
+const mirror = rows => rows.map(r => r + [...r].reverse().join(''));
+const SPR = {
+  egg: mirror(["........","........","......##",".....#..","....#...","...#..#.","...#....","..#.....","..#..#..","..#.....","..#....#","..#.....","...#....","....#...",".....###","........"]),
+  baby: mirror(["........","........","........","........","........","........","........","........",".....###","....#...","...#....","...#..#.","..#.....","..#....#","...#####","........"]),
+  training: mirror(["........","........","...#....","...##...","...#.#..","...#..##","...#....","..#.....","..#..##.","..#..##.","..#.....","..#....#","..#.....","...#....","....####","........"]),
+  r_str: mirror(["..#.....","..##....","...##...","....####","...#....","..#..#..","..#...#.","..#.....","..#..###","...#....","##..####","#.##....",".#.#....","...#....","..##.##.","........"]),
+  r_int: mirror(["....#...",".....#..","......#.","..######",".#......","#..###..","#..#.#..","#..###..","#.......",".#....##","..######","...#....","..#.#...","..#.....","...#....","....###."]),
+  r_spr: mirror(["........",".....###","....#...","...#....","...#..#.","#..#....","##.#...#","#.##....","#..#....",".#.#....","..#.....","..#.....","..#.....","..#.#..#","..##.##.","........"]),
+  r_cha: mirror(["..#.....",".#.#....",".#.#....",".#..#...","..#..###","..#.....",".#..#...",".#......",".#....##","..#.....","...#....","..#.#...","..#.....","..#.....","...#....","....####"]),
+  c_str: mirror(["...#......","...##.....","....##....",".....#####","....#.....","...#......","..#..##...","..#...##..","..#.......","..#..#####","..#..#.#.#","...#......","##..######","#.#.......","#..#......",".#.#......","...#......","...#...#..","..###.###.",".........."]),
+  c_int: mirror(["#....#....",".#...#....","..#......#","......####","....##....","...#....##","..#.......","..#..##...",".#..#..#..",".#...##...",".#........","..#....###","...#......","....######","...#..#...","..#...#...",".#...#....",".#..#.....",".#........","..########"]),
+  c_spr: mirror(["..........","......####","..........","#.....####","##...#....","#.#.#..#..","#..##.....","#...#...##","#....#....",".#....####",".#...#....","..#.#.....","..##......","....#.....","....#.....","....#..#..","....#..#..",".....#.#..","......##..",".........."]),
+  c_cha: mirror([".#........",".##.......",".#.#......",".#..#.....",".#...#####","..#.......","..#...#...",".#...##...",".#........","#.......##",".#........","..#......#","...##.....","....#.....","...#..#...","..#..#....","..#.......","..#.......","...#..#...","...###.###"]),
+  u_str: mirror(["..#.........","..##........","...##.......","....##..####",".....###....","....#.......","...#..####..","...#..#...#.","...#..#.##..","...#..####..","....#.......","....#..#####",".....#......","###..#######","#..#........","#..#..##....","#..#..#.#...","###...##....","..#.........","..#....#####","...#..#.....","...#..#.....","..##..##....",".####.####.."]),
+  u_int: mirror(["...........#","..........#.",".........#..","........#...",".......#....","......#.....",".....#......","..##########","....#.......","....#..##...","....#..##...","....#.......",".....#..####","......#.#...","..#...#..#..",".###..#...#.","..#..#.....#","..#..#......","..#..#......","..#..#..#...","..#.#...#...","..#.#...#...","..#.#.......","..#..#######"]),
+  u_spr: mirror(["............","........####",".......#....","........####","#...........","##.......###","#.#.....#...","#..#...#..#.",".#..#..#....",".#...#.#..##","..#...#.....","#..#..#.....","##..#..#....","#.#..#..####","#..#..#.#...",".#..#.#.#...","..#..##.#...","...#....#...","....#...#...",".........#..","..........#.","...........#","............","............"]),
+  u_cha: mirror(["..#.........","..##........","..#.#.......","..#..#......","..#...######","...#........","...#..#.....","..#...##....","..#.........",".#........##","..#.........","...#......##","....##......","#.....#.....","##....#.....","#.#..#......","#..##.......",".#..#.......",".#..#.......","..#..#..#...","...#.#..#...","....#..#....",".....###.###","............"]),
+  poop: ["...#....","..#.#...","..###...",".#...#..",".#####..","#.....#.","#######."],
+  zz: ["####.","..#..",".#...","####."],
+  skull: [".###.","#.#.#","#####",".#.#."],
+  meat: ["..##..",".####.","######","######",".####.","..##..",".#..#."],
+  heart: [".#.#.","#####","#####",".###.","..#.."],
+  spark: ["..#..",".....","#.#.#",".....","..#.."]
+};
+// Rogue forms: same body, heavier outline.
+function rogue(rows){ return rows.map(r => [...r].map((c,i)=> (c==='#'||r[i-1]==='#')?'#':'.').join('')); }
+
+const CATS = {
+  body:{label:'Body', stat:'str', short:'STR'},
+  mind:{label:'Mind', stat:'int', short:'INT'},
+  care:{label:'Care', stat:'spr', short:'SPR'},
+  social:{label:'Social', stat:'cha', short:'CHA'}
+};
+const STAT_CAT = {str:'body', int:'mind', spr:'care', cha:'social'};
+const STAGES = ['Egg','Baby','In-Training','Rookie','Champion','Ultimate'];
+const SPECIES = {
+  egg:{name:'Egg',stage:0,spr:'egg'},
+  blip:{name:'Blip',stage:1,spr:'baby'},
+  tumble:{name:'Tumble',stage:2,spr:'training'},
+  brawlit:{name:'Brawlit',stage:3,spr:'r_str',type:'str'},
+  glimmo:{name:'Glimmo',stage:3,spr:'r_int',type:'int'},
+  wispit:{name:'Wispit',stage:3,spr:'r_spr',type:'spr'},
+  pipsy:{name:'Pipsy',stage:3,spr:'r_cha',type:'cha'},
+  gorrok:{name:'Gorrok',stage:4,spr:'c_str',type:'str'},
+  lumivox:{name:'Lumivox',stage:4,spr:'c_int',type:'int'},
+  seraphin:{name:'Seraphin',stage:4,spr:'c_spr',type:'spr'},
+  vulpina:{name:'Vulpina',stage:4,spr:'c_cha',type:'cha'},
+  ragegor:{name:'Ragegor',stage:4,spr:'c_str',type:'str',rogue:true},
+  hexvox:{name:'Hexvox',stage:4,spr:'c_int',type:'int',rogue:true},
+  gloomwing:{name:'Gloomwing',stage:4,spr:'c_spr',type:'spr',rogue:true},
+  tricksy:{name:'Tricksy',stage:4,spr:'c_cha',type:'cha',rogue:true},
+  titanox:{name:'Titanox',stage:5,spr:'u_str',type:'str'},
+  oraclex:{name:'Oraclex',stage:5,spr:'u_int',type:'int'},
+  aurelion:{name:'Aurelion',stage:5,spr:'u_spr',type:'spr'},
+  kitsurei:{name:'Kitsurei',stage:5,spr:'u_cha',type:'cha'}
+};
+const ROOKIE = {str:'brawlit', int:'glimmo', spr:'wispit', cha:'pipsy'};
+const HERO   = {str:'gorrok', int:'lumivox', spr:'seraphin', cha:'vulpina'};
+const ROGUE  = {str:'ragegor', int:'hexvox', spr:'gloomwing', cha:'tricksy'};
+const ULT    = {str:'titanox', int:'oraclex', spr:'aurelion', cha:'kitsurei'};
+// Evolution rules: [from stage] -> level needed, days old needed
+const EVO_RULES = {1:{lv:3,age:0}, 2:{lv:6,age:0}, 3:{lv:12,age:2}, 4:{lv:20,age:7}};
+const MAX_TRAIN = 5;
+
+function spriteOf(id){ const s = SPECIES[id]; const rows = SPR[s.spr]; return s.rogue ? rogue(rows) : rows; }
+
+/* ================= STATE ================= */
+const KEY = window.GB_KEY || 'growbit-save-v1';
+const pad = n => String(n).padStart(2,'0');
+const dayKey = t => { const d = new Date(t); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+const uid = () => Math.random().toString(36).slice(2,9);
+function defaultHabits(){ return [
+  {id:'water', name:'Drink a glass of water', cat:'body', target:6, xp:4, fx:'joy'},
+  {id:'meal', name:'Eat a proper meal', cat:'care', target:3, xp:8, fx:'food'},
+  {id:'walk', name:'Go for a walk', cat:'body', target:1, xp:20, fx:'joy'},
+  {id:'learn', name:'Read or learn for 15 min', cat:'mind', target:1, xp:15},
+  {id:'connect', name:'Check in with someone', cat:'social', target:1, xp:15},
+  {id:'tidy', name:'Tidy up for 10 min', cat:'care', target:1, xp:15}
+];}
+function newState(){ const now = Date.now(); return {
+  v:1, name:'', species:'egg', createdAt:now, bornAt:null, level:1, xp:0,
+  stats:{str:0,int:0,spr:0,cha:0}, hunger:3, joy:3, poop:0, sick:false, sickMin:0,
+  careMistakes:0, totalMistakes:0, timers:{hunger:0,joy:0,poop:0,starve:0,dirty:0},
+  lastTick:now, day:dayKey(now), habits:defaultHabits(), habitLog:{}, tasks:[], done:[],
+  train:{day:dayKey(now), count:0}, lastPlay:0, streak:0, best:0, dex:['egg'], log:[],
+  settings:{bed:22, wake:7, notify:false, water:2}, lastNotif:{},
+  tickets:3, bag:{potion:1}, trophies:{}, record:{w:0,l:0}, rivals:[]
+};}
+let S;
+function load(){ try { S = JSON.parse(localStorage.getItem(KEY)); } catch(e){ S = null; }
+  if(!S || S.v !== 1) S = newState();
+  normalize();
+}
+function normalize(){
+  S.settings = Object.assign({bed:22,wake:7,notify:false,water:2}, S.settings||{});
+  const d = newState();
+  for(const k of ['tickets','bag','trophies','record','rivals']) if(S[k] === undefined) S[k] = d[k];
+}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} autoBackup(); }
+function addLog(msg){ const d = new Date(); S.log.unshift(pad(d.getDate())+'/'+pad(d.getMonth()+1)+' '+pad(d.getHours())+':'+pad(d.getMinutes())+'  '+msg); S.log.length = Math.min(S.log.length, 80); }
+const petName = () => S.name || SPECIES[S.species].name;
+
+/* ================= RULES ================= */
+const xpNeed = lv => 40 + lv*20;
+function isAsleep(d){ const h = d.getHours(), {bed,wake} = S.settings; return bed > wake ? (h >= bed || h < wake) : (h >= bed && h < wake); }
+function ageDays(){ return S.bornAt ? Math.floor((Date.now()-S.bornAt)/86400000) : 0; }
+function todayLog(){ return S.habitLog[S.day] || (S.habitLog[S.day] = {}); }
+function mistake(why){ S.careMistakes++; S.totalMistakes++; addLog('Care mistake: '+petName()+' '+why+'.'); }
+
+function rollover(newDay){
+  if(S.species !== 'egg'){
+    const log = S.habitLog[S.day] || {};
+    const all = S.habits.length && S.habits.every(h => (log[h.id]||0) >= h.target);
+    if(all){ S.streak++; S.best = Math.max(S.best, S.streak); addLog('Full day of habits! Streak '+S.streak+'.'); gainXP(20 + Math.min(S.streak,10)*3, null, true); S.tickets += 2; }
+    else if(S.streak){ addLog('Streak ended at '+S.streak+' days.'); S.streak = 0; }
+  }
+  S.day = newDay;
+  // keep 30 days of habit history
+  Object.keys(S.habitLog).sort().slice(0,-30).forEach(k => delete S.habitLog[k]);
+  S.tasks.forEach(t => { if(t.repeat !== 'once' && t.doneOn && t.doneOn !== newDay){
+    if(t.repeat === 'daily') t.doneOn = null;
+    if(t.repeat === 'weekly' && (Date.parse(newDay) - Date.parse(t.doneOn)) >= 7*86400000) t.doneOn = null; } });
+}
+
+function simulate(now){
+  let t = S.lastTick;
+  if(now - t > 45*86400000) t = now - 45*86400000; // cap catch-up
+  while(t + 60000 <= now){
+    t += 60000;
+    const k = dayKey(t); if(k !== S.day) rollover(k);
+    if(S.species === 'egg') continue;
+    if(isAsleep(new Date(t))) continue;
+    const T = S.timers;
+    T.hunger++; T.joy++; T.poop++;
+    if(T.hunger >= 210){ T.hunger = 0; S.hunger = Math.max(0, S.hunger-1); }
+    if(T.joy >= (S.sick ? 120 : 240)){ T.joy = 0; S.joy = Math.max(0, S.joy-1); }
+    if(T.poop >= 300){ T.poop = 0; S.poop = Math.min(4, S.poop+1); }
+    if(S.hunger === 0){ T.starve++; if(T.starve === 60) mistake('went hungry for an hour'); } else T.starve = 0;
+    if(S.poop >= 3 && !S.sick){ T.dirty++; if(T.dirty >= 120){ S.sick = true; T.dirty = 0; addLog(petName()+' got sick from the mess.'); } } else T.dirty = 0;
+    if(S.sick){ S.sickMin++; if(S.sickMin % 360 === 0) mistake('stayed sick for too long'); }
+  }
+  S.lastTick = t;
+}
+
+function topStat(){
+  const cur = SPECIES[S.species].type;
+  let best = cur || 'str';
+  for(const k of ['str','int','spr','cha']) if(S.stats[k] > S.stats[best]) best = k;
+  return best;
+}
+
+function gainXP(amount, cat, quiet){
+  if(S.species === 'egg') hatch();
+  S.xp += amount;
+  if(cat){ const st = CATS[cat].stat; S.stats[st] += Math.max(1, Math.round(amount/5)); }
+  while(S.xp >= xpNeed(S.level)){ S.xp -= xpNeed(S.level); S.level++; addLog(petName()+' reached level '+S.level+'.'); if(!quiet) toast('Level up! LV '+S.level); anim('happy'); }
+  checkEvolve();
+}
+function loseXP(amount, cat){
+  S.xp = Math.max(0, S.xp - amount);
+  if(cat){ const st = CATS[cat].stat; S.stats[st] = Math.max(0, S.stats[st] - Math.max(1, Math.round(amount/5))); }
+}
+
+function hatch(){
+  if(S.species !== 'egg') return;
+  S.species = 'blip'; S.bornAt = Date.now(); S.lastTick = Date.now();
+  if(!S.dex.includes('blip')) S.dex.push('blip');
+  addLog((S.name||'Your egg')+' hatched!'); toast('It hatched!'); anim('evolve');
+}
+
+function evoStatus(){
+  const st = SPECIES[S.species].stage, r = EVO_RULES[st];
+  if(!r) return st === 0 ? 'Hatches after your first habit or quest' : 'Final form (for now!)';
+  if(S.level < r.lv) return 'Evolves at LV '+r.lv;
+  if(ageDays() < r.age) return 'Evolves in '+(r.age-ageDays())+' day(s)';
+  return 'Ready to evolve!';
+}
+function checkEvolve(){
+  const sp = SPECIES[S.species], r = EVO_RULES[sp.stage];
+  if(!r || S.level < r.lv || ageDays() < r.age) return;
+  const top = topStat(); let next;
+  if(sp.stage === 1) next = 'tumble';
+  else if(sp.stage === 2) next = ROOKIE[top];
+  else if(sp.stage === 3) next = (S.careMistakes <= 3 ? HERO : ROGUE)[top];
+  else if(sp.stage === 4) next = ULT[top];
+  if(!next) return;
+  const from = S.species;
+  S.species = next; S.careMistakes = 0;
+  if(!S.dex.includes(next)) S.dex.push(next);
+  addLog(SPECIES[from].name+' evolved into '+SPECIES[next].name+'!');
+  evoFrom = from; anim('evolve');
+  setTimeout(() => toast('Evolution! '+SPECIES[next].name), 2600);
+}
+
+/* ================= ACTIONS ================= */
+function doHabit(id){
+  const h = S.habits.find(x => x.id === id); if(!h) return;
+  const log = todayLog(); const n = log[id] || 0; if(n >= h.target) return;
+  log[id] = n + 1;
+  if(h.fx === 'food'){ S.hunger = Math.min(4, S.hunger + 2); anim('eat'); }
+  else if(h.fx === 'joy'){ S.joy = Math.min(4, S.joy + 1); anim('happy'); }
+  else anim('happy');
+  gainXP(h.xp, h.cat);
+  if(log[id] === h.target) toast(h.name+' ✓');
+  commit();
+}
+function undoHabit(id){
+  const h = S.habits.find(x => x.id === id); const log = todayLog();
+  if(!h || !log[id]) return; log[id]--; loseXP(h.xp, h.cat); commit();
+}
+function completeTask(id){
+  const t = S.tasks.find(x => x.id === id); if(!t) return;
+  gainXP(t.xp, t.cat); S.joy = Math.min(4, S.joy + 1); anim('happy');
+  S.done.unshift({name:t.name, cat:t.cat, xp:t.xp, at:Date.now()}); S.done.length = Math.min(S.done.length, 10);
+  addLog('Quest done: '+t.name+' (+'+t.xp+' XP)'); S.tickets++;
+  if(t.repeat === 'once') S.tasks = S.tasks.filter(x => x.id !== id); else t.doneOn = S.day;
+  toast('+'+t.xp+' XP · '+CATS[t.cat].short+' up · +1 ticket');
+  commit();
+}
+
+/* ================= LCD RENDERER ================= */
+const lcd = document.getElementById('lcd'), g = lcd.getContext('2d');
+const W = 48, H = 32;
+const C_ON = '#1f2b19', C_GHOST = '#9ca97d', C_BG = '#a9b58a', C_NIGHT = '#6f7a5a', C_NIGHT_ON = '#2d3a25';
+let px = 12, dir = 1, frame = 0, animState = 'idle', animUntil = 0, evoFrom = null;
+function anim(s){ animState = s; animUntil = Date.now() + (s === 'evolve' ? 2600 : 1400); }
+function drawSprite(rows, x, y, color){
+  g.fillStyle = color;
+  rows.forEach((r, j) => { for(let i=0;i<r.length;i++) if(r[i] === '#') g.fillRect(x+i, y+j, 1, 1); });
+}
+function render(){
+  frame++;
+  const now = Date.now(); if(now > animUntil) animState = 'idle';
+  const night = S.species !== 'egg' && isAsleep(new Date());
+  g.fillStyle = night ? C_NIGHT : C_BG; g.fillRect(0,0,W,H);
+  g.fillStyle = night ? '#66704f' : C_GHOST;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) if((x+y)%2===0) g.fillRect(x,y,1,1);
+  const on = night ? C_NIGHT_ON : C_ON;
+  let rows = spriteOf(S.species);
+  if(animState === 'evolve' && evoFrom && Math.floor(frame/2)%2 === 0) rows = spriteOf(evoFrom);
+  const w = rows[0].length, h = rows.length;
+  const maxX = W - w - 9;
+  let bob = 0, y = H - h - 1;
+  if(S.species === 'egg'){ px = Math.floor((W-w)/2); bob = 0; if(frame % 6 === 0) px += (frame%12===0?1:-1); }
+  else if(night){ px = Math.max(0, Math.min(px, maxX)); }
+  else if(animState === 'idle'){
+    if(frame % 2 === 0){ if(Math.random() < .15) dir *= -1; px += dir * 2; if(px < 1){px = 1; dir = 1;} if(px > maxX){px = maxX; dir = -1;} }
+    bob = frame % 2;
+  } else if(animState === 'happy'){ bob = frame % 2 ? -3 : 0; }
+  else if(animState === 'eat'){ bob = frame % 2; drawSprite(frame%4<2?SPR.meat:SPR.meat.slice(2), Math.min(W-8, px + w + 1), H - 8, on); }
+  else if(animState === 'evolve'){ px = Math.floor((W-w)/2); if(frame%2) { g.fillStyle = on; } }
+  px = Math.max(0, Math.min(px, W - w));
+  drawSprite(rows, px, y + bob, on);
+  if(animState === 'evolve' || animState === 'happy'){ if(frame % 2) drawSprite(SPR.spark, Math.max(0,px-6), y + 2, on); else drawSprite(SPR.spark, Math.min(W-5, px+w+1), y, on); }
+  // poop on right
+  for(let i=0;i<S.poop;i++) drawSprite(SPR.poop, W - 8, H - 8 - i*7, on);
+  if(S.sick) drawSprite(SPR.skull, 1, 1, on);
+  if(night) drawSprite(SPR.zz, Math.min(W-6, px + w), Math.max(0, y - 5 - (frame%4<2?0:1)), on);
+}
+
+/* ================= UI ================= */
+const $ = id => document.getElementById(id);
+function hearts(n){ return '♥'.repeat(n) + '♡'.repeat(4-n); }
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 2200); }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function catOptions(sel){ return Object.entries(CATS).map(([k,c]) => `<option value="${k}" ${k===sel?'selected':''}>${c.label} (${c.short})</option>`).join(''); }
+
+function sayLine(){
+  const n = esc(petName()), d = new Date(), log = todayLog();
+  if(S.species === 'egg') return 'The egg wobbles. Finish a habit or quest to hatch it.';
+  if(isAsleep(d)) return n+' is asleep until '+S.settings.wake+':00. Good night!';
+  if(S.sick) return n+' feels sick. Tap HEAL, then clean up.';
+  if(S.hunger === 0) return n+' is starving! Have you eaten? Log a meal.';
+  if(S.poop >= 2) return 'Bit of a mess in here. Tap CLEAN.';
+  if(S.hunger <= 1) return n+' is getting hungry. Time for a proper meal?';
+  if(S.joy <= 1) return n+' is bored. Go for a walk together?';
+  const w = S.habits.find(h => h.id === 'water');
+  if(w && (log.water||0) < w.target && d.getHours() >= 9) return 'Water check: '+(log.water||0)+'/'+w.target+' glasses today.';
+  const left = S.habits.filter(h => (log[h.id]||0) < h.target).length;
+  if(left === 0) return 'Every habit done today. '+n+' is proud of you!';
+  const lines = [n+' is feeling good.', n+' wants to see you finish a quest.', left+' habit(s) left today.', n+' did a little dance.'];
+  return lines[Math.floor(Date.now()/60000) % lines.length];
+}
+
+function renderHeader(){
+  const sp = SPECIES[S.species];
+  $('petName').textContent = petName() + (S.name && S.species !== 'egg' ? ' · '+sp.name : '');
+  $('petStage').textContent = STAGES[sp.stage];
+  $('hunger').textContent = hearts(S.hunger);
+  $('joy').textContent = hearts(S.joy);
+  $('lvlText').textContent = 'LV '+S.level;
+  $('xpText').textContent = S.xp+' / '+xpNeed(S.level)+' XP';
+  $('xpBar').style.width = Math.min(100, S.xp/xpNeed(S.level)*100)+'%';
+  $('evoHint').textContent = evoStatus();
+  $('streakText').textContent = S.streak ? '🔥 '+S.streak+' day streak' : '';
+  $('say').textContent = sayLine();
+  $('btnClean').disabled = !S.poop;
+  $('btnHeal').disabled = !S.sick;
+  $('btnPlay').disabled = S.species === 'egg' || Date.now() - S.lastPlay < 2*3600000 || isAsleep(new Date());
+}
+
+function renderToday(){
+  const d = new Date(); $('todayDate').textContent = d.toLocaleDateString(undefined,{weekday:'long', day:'numeric', month:'short'});
+  const log = todayLog();
+  $('habitList').innerHTML = S.habits.map(h => {
+    const n = log[h.id]||0, done = n >= h.target;
+    const fx = h.fx === 'food' ? ' · feeds your pet' : h.fx === 'joy' ? ' · cheers your pet up' : '';
+    return `<div class="card habit ${done?'done':''}"><div class="row">
+      <div class="grow"><div class="t">${esc(h.name)}</div>
+        <div class="s"><span class="chip ${h.cat}">${CATS[h.cat].label}</span> +${h.xp} XP${fx}</div>
+        <div class="pips">${Array.from({length:h.target},(_,i)=>`<i class="${i<n?'f':''}"></i>`).join('')}</div></div>
+      ${n?`<button class="mini" data-undo="${h.id}" aria-label="Undo">−</button>`:''}
+      <button class="go" data-habit="${h.id}" ${done?'disabled':''}>${done?'✓':'+'}</button>
+    </div></div>`; }).join('') || '<div class="empty">No habits yet. Add one below.</div>';
+  $('habitEdit').innerHTML = S.habits.map(h => `<div class="row" style="font-size:13px; padding:4px 0"><span class="grow">${esc(h.name)} (${h.target}×)</span><button class="mini" data-delhabit="${h.id}">✕</button></div>`).join('');
+}
+
+function renderTasks(){
+  const open = S.tasks.filter(t => !t.doneOn);
+  const resting = S.tasks.filter(t => t.doneOn);
+  const card = (t, rest) => `<div class="card"><div class="row">
+      <div class="grow"><div style="font-size:14px">${esc(t.name)}</div>
+      <div class="hint" style="margin-top:3px"><span class="chip ${t.cat}">${CATS[t.cat].label}</span> +${t.xp} XP · ${t.repeat==='once'?'one-off':t.repeat}${rest?' · done, back '+(t.repeat==='daily'?'tomorrow':'next week'):''}</div></div>
+      <button class="mini" data-deltask="${t.id}">✕</button>
+      <button class="go" data-task="${t.id}" ${rest?'disabled':''}>${rest?'✓':'✔'}</button></div></div>`;
+  $('taskList').innerHTML = open.map(t=>card(t,false)).join('') + resting.map(t=>card(t,true)).join('') || '<div class="empty">No quests yet. Add something you need to get done.</div>';
+  $('doneList').innerHTML = S.done.map(d => `<div class="row hint" style="padding:3px 2px"><span class="chip ${d.cat}">${CATS[d.cat].short}</span><span class="grow">${esc(d.name)}</span><span>+${d.xp}</span></div>`).join('') || '<div class="empty">Nothing yet.</div>';
+}
+
+function renderTrain(){
+  if(S.train.day !== S.day){ S.train = {day:S.day, count:0}; }
+  const left = MAX_TRAIN - S.train.count;
+  $('trainLeft').textContent = left+' of '+MAX_TRAIN+' sessions left today';
+  const blocked = S.species === 'egg' ? 'Hatch your egg first.' : S.sick ? 'Too sick to train. Heal first.' : isAsleep(new Date()) ? 'Sleeping. Train tomorrow.' : left <= 0 ? 'Worn out for today. Come back tomorrow.' : '';
+  $('trainPick').innerHTML = Object.entries(CATS).map(([k,c]) => `<button class="tbtn" style="background:var(--${k}); ${k==='mind'||k==='care'?'color:#fff':''}" data-train="${k}" ${blocked||running?'disabled':''}>${c.short}<small>${c.label} training</small></button>`).join('');
+  if(!running) $('trainResult').textContent = blocked;
+}
+
+function renderStats(){
+  const mx = Math.max(20, ...Object.values(S.stats));
+  $('statBars').innerHTML = Object.entries(CATS).map(([k,c]) => `<div class="stat"><span>${c.short} <span class="hint">${c.label}</span></span><div class="bar"><i class="${k}" style="width:${S.stats[c.stat]/mx*100}%"></i></div><b style="text-align:right">${S.stats[c.stat]}</b></div>`).join('');
+  $('kv').innerHTML = [
+    ['Age', ageDays()+' days'], ['Level', S.level], ['Care mistakes', S.careMistakes+' this stage'], ['Best streak', S.best+' days'],
+    ['Leading stat', CATS[STAT_CAT[topStat()]].label], ['Next', evoStatus()]
+  ].map(([a,b]) => `<div>${a}<b>${b}</b></div>`).join('');
+  const ids = Object.keys(SPECIES).filter(k => k !== 'egg');
+  $('dexCount').textContent = S.dex.filter(k=>k!=='egg').length+' / '+ids.length;
+  $('dex').innerHTML = ids.map(id => `<div><canvas data-dex="${id}" width="24" height="24"></canvas>${S.dex.includes(id)?esc(SPECIES[id].name):'???'}<div class="stage">${STAGES[SPECIES[id].stage]}</div></div>`).join('');
+  document.querySelectorAll('[data-dex]').forEach(cv => {
+    const id = cv.dataset.dex, c = cv.getContext('2d'), rows = spriteOf(id), known = S.dex.includes(id);
+    c.fillStyle = '#a9b58a'; c.fillRect(0,0,24,24);
+    c.fillStyle = known ? C_ON : '#8a9670';
+    const ox = Math.floor((24-rows[0].length)/2), oy = Math.floor((24-rows.length)/2);
+    rows.forEach((r,j)=>{ for(let i=0;i<r.length;i++) if(r[i]==='#') c.fillRect(ox+i, oy+j, 1, 1); });
+  });
+  $('log').innerHTML = S.log.map(esc).join('<br>') || 'Nothing yet.';
+}
+
+function renderSettings(){
+  const hrs = Array.from({length:24},(_,h)=>h);
+  $('sName').value = S.name;
+  $('sBed').innerHTML = hrs.map(h=>`<option value="${h}" ${h===S.settings.bed?'selected':''}>${pad(h)}:00</option>`).join('');
+  $('sWake').innerHTML = hrs.map(h=>`<option value="${h}" ${h===S.settings.wake?'selected':''}>${pad(h)}:00</option>`).join('');
+  $('sWater').value = String(S.settings.water);
+  $('sNotify').textContent = S.settings.notify ? 'On ✓' : 'Turn on';
+}
+
+let currentTab = 'today';
+function renderAll(){
+  renderHeader();
+  if(currentTab === 'today') renderToday();
+  if(currentTab === 'tasks') renderTasks();
+  if(currentTab === 'arena'){ renderArena(); renderTrain(); }
+  if(currentTab === 'stats') renderStats();
+  if(currentTab === 'settings'){ renderSettings(); renderCloud(); }
+}
+function commit(){ save(); renderAll(); }
+
+/* ================= TRAINING GAME ================= */
+let running = null;
+function startTraining(cat){
+  if(running) return;
+  const zoneW = 26, zoneL = 8 + Math.random()*(84 - zoneW);
+  const z = $('zone'); z.style.left = zoneL+'%'; z.style.width = zoneW+'%';
+  running = {cat, zoneL, zoneW, pos:0, v:1.25 + S.level*0.02, t0:performance.now()};
+  $('trainGame').style.display = 'block'; $('trainResult').textContent = CATS[cat].label+' training. Wait for it...';
+  renderTrain();
+  const step = () => { if(!running) return;
+    const t = (performance.now() - running.t0)/1000;
+    running.pos = 50 + 48*Math.sin(t*running.v*2);
+    $('needle').style.left = running.pos+'%';
+    running.raf = requestAnimationFrame(step); };
+  step();
+}
+function hit(){
+  if(!running) return;
+  cancelAnimationFrame(running.raf);
+  const {pos, zoneL, zoneW, cat} = running;
+  const inner = pos >= zoneL + zoneW*.33 && pos <= zoneL + zoneW*.67;
+  const ok = pos >= zoneL && pos <= zoneL + zoneW;
+  let msg, xp, pts;
+  if(inner){ msg = 'GREAT! '; xp = 12; pts = 3; } else if(ok){ msg = 'Good. '; xp = 7; pts = 2; } else { msg = 'Missed, but it tried. '; xp = 2; pts = 0; }
+  S.train.count++;
+  S.stats[CATS[cat].stat] += pts; gainXP(xp, null);
+  if(pts){ anim('happy'); }
+  $('trainResult').textContent = msg + '+'+pts+' '+CATS[cat].short+', +'+xp+' XP';
+  addLog('Trained '+CATS[cat].label+': '+msg.trim());
+  running = null;
+  setTimeout(()=>{ $('trainGame').style.display = 'none'; renderTrain(); }, 900);
+  commit();
+}
+
+/* ================= BATTLE ================= */
+const ADV = {str:'cha', cha:'int', int:'spr', spr:'str'}; // key beats value
+const ITEMS = {
+  snack:{name:'Pixel Snack', desc:'+2 hunger hearts', use(){ if(S.hunger >= 4) return 'Already full.'; S.hunger = Math.min(4, S.hunger+2); anim('eat'); }},
+  toy:{name:'Squeaky Toy', desc:'+2 joy hearts', use(){ if(S.joy >= 4) return 'Already happy.'; S.joy = Math.min(4, S.joy+2); anim('happy'); }},
+  tonic:{name:'Herb Tonic', desc:'Cures sickness', use(){ if(!S.sick) return 'Not sick right now.'; S.sick = false; S.sickMin = 0; anim('happy'); }},
+  potion:{name:'Battle Potion', desc:'Heals 40% HP in battle', battle:true},
+  band:{name:'Power Band', desc:'+5 STR', use(){ S.stats.str += 5; anim('happy'); }},
+  chip:{name:'Brain Chip', desc:'+5 INT', use(){ S.stats.int += 5; anim('happy'); }},
+  charm:{name:'Spirit Charm', desc:'+5 SPR', use(){ S.stats.spr += 5; anim('happy'); }},
+  bow:{name:'Charm Bow', desc:'+5 CHA', use(){ S.stats.cha += 5; anim('happy'); }},
+  disk:{name:'XP Disk', desc:'+60 XP', use(){ gainXP(60, null); }}
+};
+const DROPS = ['snack','snack','toy','tonic','potion','potion'];
+const CUPS = [
+  {id:'sprout', name:'Sprout Cup', minStage:2, lv:[2,3,4], st:[2,2,3], xp:15, prize:['snack','toy','tonic','potion']},
+  {id:'rookie', name:'Rookie Cup', minStage:3, lv:[6,7,9], st:[3,3,3], xp:30, prize:['potion','band','chip','charm','bow']},
+  {id:'champ', name:'Champion Cup', minStage:4, lv:[12,13,15], st:[4,4,4], xp:50, prize:['disk','band','chip','charm','bow']},
+  {id:'ultimate', name:'Ultimate Cup', minStage:5, lv:[20,21,23], st:[5,5,5], xp:80, prize:['disk','disk','potion']}
+];
+const ROUND_NAMES = ['Quarter-final','Semi-final','Final'];
+const MOVE_STAT = {strike:'str', special:'int', guard:'spr', trick:'cha'};
+const cumXP = L => { let t = 0; for(let l=1;l<L;l++) t += xpNeed(l); return t; };
+const rnd = (a,b) => a + Math.random()*(b-a);
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const topOf = st => { let b = 'str'; for(const k of ['int','spr','cha']) if(st[k] > st[b]) b = k; return b; };
+
+function fighter(name, species, level, st){
+  const sp = SPECIES[species], maxHp = Math.round(60 + level*9 + st.spr*0.5);
+  return {name, species, level, st:{...st}, type: sp.type || topOf(st), hp:maxHp, maxHp, en:1, guard:false, stun:false};
+}
+function npc(stage, level, title){
+  const id = pick(Object.keys(SPECIES).filter(k => SPECIES[k].stage === stage)), sp = SPECIES[id];
+  const total = Math.round(cumXP(level)/5*0.7 + 15);
+  const st = {str:0,int:0,spr:0,cha:0}, main = sp.type || pick(['str','int','spr','cha']);
+  st[main] = Math.round(total*0.45);
+  let rest = total - st[main];
+  ['str','int','spr','cha'].filter(k => k !== main).forEach((k,i) => { const v = i === 2 ? rest : Math.round(rest*rnd(0.2,0.5)); st[k] += v; rest -= v; });
+  return fighter(title+' '+sp.name, id, level, st);
+}
+const defMul = f => 100/(100 + f.level*2.5 + f.st.spr*0.1);
+const critCh = f => 0.05 + f.st.int/(f.st.int+300)*0.2;
+const dodgeCh = f => 0.04 + f.st.cha/(f.st.cha+300)*0.25;
+const advMul = (a,d) => ADV[a.type] === d.type ? 1.25 : ADV[d.type] === a.type ? 0.8 : 1;
+
+function act(a, d, move, ev, who){
+  const A = a.name;
+  if(a.stun){ a.stun = false; ev.push({who, k:'stun', msg:A+' is dazed and loses a turn.'}); return; }
+  if(move === 'special' && a.en < 2) move = 'strike';
+  if(move === 'potion'){ const h = Math.round(a.maxHp*0.4); a.hp = Math.min(a.maxHp, a.hp+h); ev.push({who, k:'guard', msg:A+' drinks a Battle Potion (+'+h+' HP).'}); return; }
+  if(move === 'guard'){ const h = Math.round(a.maxHp*(0.08 + a.st.spr/(a.st.spr+300)*0.08)); a.hp = Math.min(a.maxHp, a.hp+h); ev.push({who, k:'guard', msg:A+' guards and recovers '+h+' HP.'}); return; }
+  if(move === 'trick'){
+    if(Math.random() < 0.4 + a.st.cha/(a.st.cha+300)*0.4){ d.stun = true; ev.push({who, k:'trick', msg:A+' pulls a trick! '+d.name+' is dazed.'}); }
+    else ev.push({who, k:'trickfail', msg:A+"'s trick doesn't work."});
+    return;
+  }
+  let base;
+  if(move === 'special'){ a.en -= 2; base = 10 + a.level*2 + a.st.int*0.45; }
+  else base = 8 + a.level*2 + a.st.str*0.35 + a.st.cha*0.2;
+  if(move !== 'special' && Math.random() < dodgeCh(d)){ ev.push({who, k:'shot', miss:true, msg:d.name+' dodges '+A+"'s strike!"}); return; }
+  const adv = advMul(a,d), crit = Math.random() < critCh(a);
+  let dmg = base*rnd(0.85,1.15)*defMul(d)*adv*(crit?1.5:1)*(d.guard?0.4:1);
+  dmg = Math.max(1, Math.round(dmg)); d.hp = Math.max(0, d.hp - dmg);
+  ev.push({who, k: move === 'special' ? 'big' : 'shot', msg: A+(move === 'special' ? ' unleashes a BLAST' : ' strikes')+(crit?' (critical!)':'')+' for '+dmg+'.'+(adv > 1 ? ' Super effective!' : d.guard ? ' Blocked most of it.' : '')});
+}
+function ai(f){
+  const r = Math.random();
+  if(f.en >= 2 && r < 0.55) return 'special';
+  if(f.hp < f.maxHp*0.35 && r < 0.75) return 'guard';
+  if(r < 0.15) return 'trick';
+  if(r < 0.25) return 'guard';
+  return 'strike';
+}
+// Resolve one round. Used by the real battle and by balance tests.
+function resolveRound(me, foe, myMove, foeMove){
+  const ev = [];
+  me.guard = myMove === 'guard'; foe.guard = foeMove === 'guard';
+  const sm = me.st.cha + me.level*3, sf = foe.st.cha + foe.level*3;
+  const meFirst = sm > sf || (sm === sf && Math.random() < .5);
+  const order = meFirst ? [['me',me,foe,myMove],['foe',foe,me,foeMove]] : [['foe',foe,me,foeMove],['me',me,foe,myMove]];
+  for(const [who,a,d,mv] of order){ if(a.hp <= 0 || d.hp <= 0) break; act(a,d,mv,ev,who); ev[ev.length-1].hp = [me.hp, foe.hp]; }
+  me.guard = foe.guard = false; me.en = Math.min(3, me.en+1); foe.en = Math.min(3, foe.en+1);
+  return ev;
+}
+
+let B = null;
+function battleBlock(){
+  if(SPECIES[S.species].stage < 2) return 'Battles unlock at In-Training.';
+  if(isAsleep(new Date())) return 'Sleeping. Battle tomorrow.';
+  if(S.sick) return 'Too sick to battle. Heal first.';
+  if(S.hunger < 1) return 'Too hungry to battle. Log a meal.';
+  return '';
+}
+function addItem(k){ S.bag[k] = (S.bag[k]||0) + 1; }
+function useItem(k){
+  if(!(S.bag[k] > 0)) return;
+  const r = ITEMS[k].use(); if(typeof r === 'string'){ toast(r); return; }
+  S.bag[k]--; toast('Used '+ITEMS[k].name); commit();
+}
+function enterCup(i){
+  const c = CUPS[i], why = battleBlock();
+  if(why){ toast(why); return; }
+  if(SPECIES[S.species].stage < c.minStage || S.tickets < 1) return;
+  S.tickets--; S.hunger = Math.max(0, S.hunger-1); save();
+  B = {mode:'cup', cupIdx:i, round:0};
+  startBattle(npc(c.st[0], c.lv[0], 'Wild'));
+}
+function fightRival(id){
+  const r = S.rivals.find(x => x.id === id), why = battleBlock();
+  if(why){ toast(why); return; }
+  if(!r || SPECIES[r.species].stage < 2) return;
+  B = {mode:'rival', rivalId:id, round:0};
+  startBattle(fighter(r.name, r.species, r.level, {str:r.t[0], int:r.t[1], spr:r.t[2], cha:r.t[3]}));
+}
+function startBattle(foe, me){
+  B.me = me || fighter(petName(), S.species, S.level, S.stats);
+  B.foe = foe; B.show = {me:B.me.hp, foe:foe.hp}; B.log = [foe.name+' (LV '+foe.level+') wants to battle!'];
+  B.over = false; B.busy = false; B.won = false; B.moves = {}; B.potionUsed = false; B.cur = null;
+  $('bTitle').textContent = B.mode === 'cup' ? CUPS[B.cupIdx].name : B.mode === 'live' ? 'Live battle' : 'Friendly battle';
+  $('bRound').textContent = B.mode === 'cup' ? ROUND_NAMES[B.round] : B.mode === 'live' ? 'Room '+LIVE.code : 'VS';
+  $('bLeave').style.display = B.mode === 'live' ? 'block' : 'none';
+  $('bMeName').textContent = B.me.name; $('bFoeName').textContent = foe.name;
+  $('bMeLv').textContent = 'LV '+B.me.level+' · '+CATS[STAT_CAT[B.me.type]].short;
+  $('bFoeLv').textContent = 'LV '+foe.level+' · '+CATS[STAT_CAT[foe.type]].short;
+  $('bMoves').style.display = 'block'; $('bEnd').style.display = 'none';
+  $('battle').classList.add('on'); window.scrollTo({top:0});
+  updateBattleUI(); requestAnimationFrame(battleLoop);
+}
+function updateBattleUI(){
+  if(!B) return;
+  const bar = (el, v, m) => { el.querySelector('i').style.width = (v/m*100)+'%'; el.classList.toggle('low', v/m < .3); };
+  bar($('bMeBar'), B.show.me, B.me.maxHp); bar($('bFoeBar'), B.show.foe, B.foe.maxHp);
+  const pips = n => '●'.repeat(n) + '○'.repeat(3-n);
+  $('bMeHp').textContent = B.show.me+'/'+B.me.maxHp+' HP · Energy '+pips(B.me.en);
+  $('bFoeHp').textContent = B.show.foe+'/'+B.foe.maxHp+' HP · Energy '+pips(B.foe.en);
+  $('bLog').innerHTML = B.log.slice(-4).map(esc).join('<br>');
+  document.querySelectorAll('#bMoves [data-move]').forEach(b => b.disabled = B.busy || B.over);
+  if(!B.busy && !B.over){ $('mvSpecial').disabled = B.me.en < 2; $('mvPotion').disabled = !(S.bag.potion > 0) || B.potionUsed; }
+  $('mvPotion').textContent = 'Use Battle Potion ('+(S.bag.potion||0)+' left'+(B.potionUsed?', one per battle':'')+')';
+}
+function roundPlay(move){
+  if(!B || B.busy || B.over) return;
+  if(move === 'special' && B.me.en < 2) return;
+  if(move === 'potion'){ if(!(S.bag.potion > 0) || B.potionUsed) return; S.bag.potion--; B.potionUsed = true; save(); }
+  B.moves[move] = (B.moves[move]||0) + 1;
+  if(B.mode === 'live'){
+    B.busy = true; B.log.push('Move locked in. Waiting for '+B.foe.name+'...'); updateBattleUI();
+    NET.update(B.path, {['mv.'+B.side]: move}).catch(e => { B.busy = false; netErr(e); updateBattleUI(); });
+    return;
+  }
+  playEvents(resolveRound(B.me, B.foe, move, ai(B.foe)));
+}
+function playEvents(ev){
+  B.busy = true; updateBattleUI();
+  let i = 0;
+  const next = () => {
+    if(i >= ev.length){ B.cur = null; B.busy = false; afterRound(); return; }
+    const e = ev[i++]; e.t0 = performance.now(); B.cur = e; B.log.push(e.msg); updateBattleUI();
+    setTimeout(() => { B.show.me = e.hp[0]; B.show.foe = e.hp[1]; updateBattleUI(); setTimeout(next, 250); }, 650);
+  };
+  next();
+}
+function afterRound(){
+  if(B.foe.hp <= 0){ B.log.push(B.foe.name+' is knocked out!'); endBattle(true); }
+  else if(B.me.hp <= 0){ B.log.push(B.me.name+' is knocked out...'); endBattle(false); }
+  updateBattleUI();
+}
+function endBattle(won){
+  B.over = true; B.won = won; const lines = [];
+  const style = Object.entries(B.moves).filter(([k]) => MOVE_STAT[k]).sort((a,b) => b[1]-a[1])[0];
+  if(B.mode === 'live'){
+    if(won) S.record.w++; else S.record.l++;
+    if(S.liveDay !== S.day){ S.liveDay = S.day; S.liveCount = 0; }
+    if(S.liveCount < 5){ S.liveCount++; const xp = won ? 30 : 10; gainXP(xp, null); lines.push('+'+xp+' XP'+(won ? '' : ' for a good fight')); }
+    else lines.push('You have had 5 rewarded live battles today, so no XP this time.');
+    addLog(petName()+(won ? ' beat ' : ' lost to ')+B.foe.name+' in a live battle.');
+    if(LIVE.side === 'h'){ const code = LIVE.code; stopLive(false); setTimeout(() => { if(NET) NET.del('rooms/'+code).catch(()=>{}); }, 15000); }
+    else stopLive(false);
+  } else if(won){
+    S.record.w++;
+    if(B.mode === 'cup'){
+      const cup = CUPS[B.cupIdx], xp = Math.round(cup.xp*(1 + B.round*0.5));
+      gainXP(xp, null); lines.push('+'+xp+' XP');
+      if(style){ const st = MOVE_STAT[style[0]]; S.stats[st] += 1; lines.push('+1 '+CATS[STAT_CAT[st]].short+' from your fighting style'); }
+      if(B.round < 2 && Math.random() < 0.3){ const it = pick(DROPS); addItem(it); lines.push('Found a '+ITEMS[it].name+'!'); }
+      if(B.round === 2){
+        const it = pick(cup.prize); addItem(it); S.trophies[cup.id] = (S.trophies[cup.id]||0) + 1;
+        lines.push('🏆 '+cup.name+' champion! Prize: '+ITEMS[it].name); addLog(petName()+' won the '+cup.name+'!');
+      }
+    } else {
+      const r = S.rivals.find(x => x.id === B.rivalId);
+      if(r){ r.w++; if(r.xpDay !== S.day){ r.xpDay = S.day; gainXP(25, null); lines.push('+25 XP (once per rival each day)'); } else lines.push('Already beat this rival today, so no XP this time.'); }
+      addLog(petName()+' beat '+B.foe.name+' in a friendly battle.');
+    }
+  } else {
+    S.record.l++; gainXP(5, null); lines.push('+5 XP for trying');
+    if(B.mode === 'rival'){ const r = S.rivals.find(x => x.id === B.rivalId); if(r) r.l++; }
+    else addLog(petName()+' was knocked out of the '+CUPS[B.cupIdx].name+' in the '+ROUND_NAMES[B.round].toLowerCase()+'.');
+  }
+  save();
+  const more = won && B.mode === 'cup' && B.round < 2;
+  $('bResult').innerHTML = `<h2 style="margin:0 0 6px">${won ? 'Victory!' : 'Defeat'}</h2><div class="hint">${lines.map(esc).join('<br>')}</div>`;
+  $('bNext').textContent = more ? 'On to the '+ROUND_NAMES[B.round+1].toLowerCase() : 'Back to the arena';
+  $('bMoves').style.display = 'none'; $('bEnd').style.display = 'block';
+}
+function battleNext(){
+  if(B && B.won && B.mode === 'cup' && B.round < 2){
+    B.round++; const c = CUPS[B.cupIdx];
+    startBattle(npc(c.st[B.round], c.lv[B.round], B.round === 2 ? 'Boss' : 'Wild'));
+    return;
+  }
+  $('battle').classList.remove('on'); B = null; commit();
+}
+const bcv = document.getElementById('bcv'), bx = bcv.getContext('2d');
+function battleLoop(){
+  if(!B || !$('battle').classList.contains('on')) return;
+  const BW = 64, BH = 32, now = performance.now();
+  bx.fillStyle = C_BG; bx.fillRect(0,0,BW,BH); bx.fillStyle = C_GHOST;
+  for(let y=0;y<BH;y++) for(let x=0;x<BW;x++) if((x+y)%2===0) bx.fillRect(x,y,1,1);
+  const draw = (rows,x,y) => { bx.fillStyle = C_ON; rows.forEach((r,j) => { for(let i=0;i<r.length;i++) if(r[i]==='#') bx.fillRect(x+i,y+j,1,1); }); };
+  const mr = spriteOf(B.me.species), fr = spriteOf(B.foe.species);
+  const mw = mr[0].length, fw = fr[0].length;
+  const mx = 2, fx = BW - fw - 2, my = BH - mr.length - 1, fy = BH - fr.length - 1;
+  const e = B.cur, p = e ? Math.min(1, (now - e.t0)/650) : 1;
+  let hideMe = false, hideFoe = false;
+  if(e && (e.k === 'shot' || e.k === 'big') && !e.miss && p > 0.7){ const bl = Math.floor(now/70)%2 === 0; if(e.who === 'me') hideFoe = bl; else hideMe = bl; }
+  const idle = Math.floor(now/500)%2;
+  if(!hideMe && B.show.me > 0) draw(mr, mx, my + (e ? 0 : idle));
+  if(!hideFoe && B.show.foe > 0) draw(fr, fx, fy + (e ? 0 : 1-idle));
+  if(e){
+    const meAct = e.who === 'me';
+    const ax = meAct ? mx + mw : fx, tx = meAct ? fx + fw/2 : mx + mw/2;
+    if(e.k === 'shot' || e.k === 'big'){
+      const s = e.k === 'big' ? 4 : 2, q = Math.min(1, p/0.7);
+      if(p < 0.75 || e.miss){ bx.fillStyle = C_ON; bx.fillRect(Math.round(ax + (tx - ax)*q - s/2), 16 - s/2 + (e.k==='big' && Math.floor(now/80)%2 ? 1 : 0), s, s); }
+    } else if(e.k === 'guard'){
+      const gx = meAct ? mx + mw + 1 : fx - 2, gy = meAct ? my : fy, gh = meAct ? mr.length : fr.length;
+      if(Math.floor(now/120)%2 === 0){ bx.fillStyle = C_ON; bx.fillRect(gx, gy, 1, gh); }
+    } else if(e.k === 'trick' || e.k === 'trickfail'){
+      const sx = meAct ? fx + fw/2 - 2 : mx + mw/2 - 2;
+      if(e.k === 'trick' || p < 0.5) draw(SPR.spark, Math.round(sx), Math.floor(now/100)%2 ? 1 : 3);
+    } else if(e.k === 'stun'){
+      draw(SPR.zz, meAct ? mx + mw - 3 : fx + fw - 3, 1);
+    }
+  }
+  requestAnimationFrame(battleLoop);
+}
+
+/* ================= FIGHTER CODES ================= */
+function fnv(str){ let h = 0x811c9dc5; for(let i=0;i<str.length;i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36); }
+function myCode(){
+  if(!S.fid){ S.fid = uid() + uid(); save(); }
+  const j = JSON.stringify({i:S.fid, n:petName(), s:S.species, l:S.level, t:[S.stats.str, S.stats.int, S.stats.spr, S.stats.cha]});
+  return 'GB1-' + btoa(unescape(encodeURIComponent(j))).replace(/=+$/,'') + '-' + fnv(j + 'growbit');
+}
+function readCode(code){
+  try {
+    const m = code.trim().match(/^GB1-([A-Za-z0-9+/]+)-([a-z0-9]+)$/); if(!m) return null;
+    let b = m[1]; while(b.length % 4) b += '=';
+    const j = decodeURIComponent(escape(atob(b)));
+    if(fnv(j + 'growbit') !== m[2]) return null;
+    const o = JSON.parse(j);
+    if(!SPECIES[o.s] || !(o.l >= 1 && o.l <= 200) || !Array.isArray(o.t) || o.t.length !== 4 || o.t.some(v => !(v >= 0 && v <= 100000)) || typeof o.n !== 'string') return null;
+    return o;
+  } catch(e){ return null; }
+}
+function addRival(){
+  const o = readCode($('rivalCode').value);
+  if(!o){ toast("That code didn't work. Check it was copied fully."); return; }
+  if(o.i === S.fid){ toast("That's your own code!"); return; }
+  const r = S.rivals.find(x => x.id === o.i), data = {name:String(o.n).slice(0,16), species:o.s, level:o.l, t:o.t};
+  if(r){ Object.assign(r, data); toast(data.name+' updated'); }
+  else { S.rivals.push(Object.assign({id:o.i, w:0, l:0, xpDay:null}, data)); toast(data.name+' added as a rival'); }
+  $('rivalCode').value = ''; commit();
+}
+async function shareCode(){
+  const text = 'Battle my Growbit, '+petName()+'! Paste this code in the Arena: '+myCode();
+  if(navigator.share){ try { await navigator.share({text}); return; } catch(e){ if(e && e.name === 'AbortError') return; } }
+  copyCode();
+}
+async function copyCode(){ try { await navigator.clipboard.writeText(myCode()); toast('Code copied'); } catch(e){ toast('Press and hold the code to copy it'); } }
+
+function renderArena(){
+  $('aTickets').textContent = S.tickets;
+  $('aRecord').textContent = S.record.w+'–'+S.record.l;
+  $('aTrophies').textContent = Object.values(S.trophies).reduce((a,b) => a+b, 0);
+  const stage = SPECIES[S.species].stage, block = battleBlock();
+  $('cupList').innerHTML = CUPS.map((c,i) => {
+    const locked = stage < c.minStage;
+    const why = locked ? 'Unlocks at '+STAGES[c.minStage]+'.' : (block || (S.tickets < 1 ? 'Need a ticket. Finish a quest to earn one.' : ''));
+    const prizes = [...new Set(c.prize)].map(k => ITEMS[k].name).join(', ');
+    return `<div class="card cup"><div class="row"><div class="grow">
+      <div class="t">${c.name}${S.trophies[c.id] ? ' · 🏆×'+S.trophies[c.id] : ''}</div>
+      <div class="s">3 rounds · foes LV ${c.lv[0]} to ${c.lv[2]} · ${c.xp}–${c.xp*2} XP per win<br>Final prize: ${prizes}</div>
+      ${why ? `<div class="s" style="color:#ff8a65">${why}</div>` : ''}</div>
+      <button class="go" data-cup="${i}" ${why ? 'disabled' : ''}>GO</button></div></div>`;
+  }).join('');
+  renderLive();
+  $('myCode').textContent = stage >= 2 ? myCode() : 'Your pet needs to reach In-Training before it can battle.';
+  $('shareCode').disabled = $('copyCode').disabled = stage < 2;
+  $('rivalList').innerHTML = S.rivals.map(r => {
+    const ok = SPECIES[r.species].stage >= 2;
+    return `<div class="card"><div class="row"><div class="grow"><div style="font-size:14px; font-weight:700">${esc(r.name)}</div>
+      <div class="hint">${esc(SPECIES[r.species].name)} · LV ${r.level} · your record ${r.w}–${r.l}</div></div>
+      <button class="mini" data-delrival="${esc(r.id)}">✕</button>
+      <button class="go" data-rival="${esc(r.id)}" ${block || !ok ? 'disabled' : ''}>VS</button></div></div>`;
+  }).join('') || '<div class="empty">No rivals yet. Swap codes with a friend.</div>';
+  const items = Object.entries(S.bag).filter(([,n]) => n > 0);
+  $('bagList').innerHTML = items.length ? '<div class="bag">' + items.map(([k,n]) => `<div class="card"><div class="n">${ITEMS[k].name} ×${n}</div><div class="d">${ITEMS[k].desc}</div>
+    ${ITEMS[k].battle ? '<button class="ghost" disabled>Use in battle</button>' : `<button class="ghost" data-use="${k}">Use</button>`}</div>`).join('') + '</div>'
+    : '<div class="empty">Your bag is empty. Win tournaments to find items.</div>';
+}
+
+/* ================= ONLINE (Firebase) ================= */
+const FB_CONFIG = {
+  apiKey: "AIzaSyD1aVWBvpNGbpHpx1uONTc221sH3oyXBls",
+  authDomain: "growbit-6fb48.firebaseapp.com",
+  projectId: "growbit-6fb48",
+  storageBucket: "growbit-6fb48.firebasestorage.app",
+  messagingSenderId: "1035571668366",
+  appId: "1:1035571668366:web:72f8747808f792e9f770df"
+};
+let NET = null, netP = null;
+// Small adapter so the rest of the app never touches Firebase directly.
+function net(){
+  if(NET) return Promise.resolve(NET);
+  if(netP) return netP;
+  netP = (async () => {
+    if(!navigator.onLine) throw new Error('offline');
+    if(window.GB_MOCK){ NET = await window.GB_MOCK(); return NET; }
+    const f = await import('./firebase.js');
+    const app = f.initializeApp(FB_CONFIG), auth = f.getAuth(app), db = f.initializeFirestore(app, {});
+    const cred = await f.signInAnonymously(auth);
+    const ref = p => f.doc(db, p);
+    NET = { uid: cred.user.uid,
+      get: async p => { const snap = await f.getDoc(ref(p)); return snap.exists() ? snap.data() : null; },
+      set: (p,d) => f.setDoc(ref(p), d),
+      update: (p,d) => f.updateDoc(ref(p), d),
+      del: p => f.deleteDoc(ref(p)),
+      watch: (p,cb) => f.onSnapshot(ref(p), snap => cb(snap.exists() ? snap.data() : null), err => cb(undefined, err)) };
+    return NET;
+  })();
+  netP.catch(() => { netP = null; });
+  return netP;
+}
+function netErr(e){ console.warn('Growbit online:', e); toast(!navigator.onLine || String(e).includes('offline') ? "You're offline. Try again with internet." : "Couldn't reach the Growbit server. Try again."); }
+async function shareText(text, copyOnly){
+  if(!copyOnly && navigator.share){ try { await navigator.share({text}); return; } catch(e){ if(e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast('Copied'); } catch(e){ toast('Press and hold to copy'); }
+}
+
+/* ----- live battles ----- */
+const LIVE = {state:'idle', code:'', unsub:null, side:null};
+const ROOM_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const randCode = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => ROOM_CHARS[b % ROOM_CHARS.length]).join('');
+const myCard = uid => ({uid, name:petName(), species:S.species, level:S.level, st:[S.stats.str, S.stats.int, S.stats.spr, S.stats.cha]});
+const cardFighter = c => fighter(String(c.name).slice(0,16), SPECIES[c.species] ? c.species : 'tumble', c.level, {str:c.st[0], int:c.st[1], spr:c.st[2], cha:c.st[3]});
+
+async function hostRoom(){
+  const why = battleBlock(); if(why){ toast(why); return; }
+  LIVE.state = 'connecting'; renderLive();
+  try {
+    const n = await net(); let code;
+    for(let i=0;i<5;i++){ code = randCode(5); if(!(await n.get('rooms/'+code))) break; }
+    await n.set('rooms/'+code, {host:myCard(n.uid), guest:null, status:'waiting', round:0, mv:{h:null, g:null}, res:null, winner:null, leftBy:null, createdAt:Date.now()});
+    Object.assign(LIVE, {state:'hosting', code, side:'h'});
+    LIVE.unsub = n.watch('rooms/'+code, onRoom);
+    renderLive();
+  } catch(e){ LIVE.state = 'idle'; renderLive(); netErr(e); }
+}
+async function joinRoom(){
+  const code = ($('liveCode').value || '').trim().toUpperCase();
+  if(!/^[A-Z0-9]{5}$/.test(code)){ toast('Room codes are 5 letters or numbers.'); return; }
+  const why = battleBlock(); if(why){ toast(why); return; }
+  LIVE.state = 'connecting'; renderLive();
+  try {
+    const n = await net(), r = await n.get('rooms/'+code);
+    if(!r || r.status !== 'waiting' || r.guest || Date.now() - r.createdAt > 3600000){ LIVE.state = 'idle'; renderLive(); toast("That room isn't open. Check the code."); return; }
+    if(r.host.uid === n.uid){ LIVE.state = 'idle'; renderLive(); toast("That's your own room."); return; }
+    Object.assign(LIVE, {state:'battle', code, side:'g'});
+    await n.update('rooms/'+code, {guest:myCard(n.uid), status:'battle'});
+    LIVE.unsub = n.watch('rooms/'+code, onRoom);
+  } catch(e){ LIVE.state = 'idle'; renderLive(); netErr(e); }
+}
+function stopLive(deleteRoom){
+  if(LIVE.unsub){ try { LIVE.unsub(); } catch(_){} }
+  if(deleteRoom && LIVE.side === 'h' && LIVE.code && NET) NET.del('rooms/'+LIVE.code).catch(()=>{});
+  Object.assign(LIVE, {state:'idle', code:'', unsub:null, side:null});
+  renderLive();
+}
+function liveAbort(msg){
+  if(!B) return;
+  B.over = true; B.busy = false; B.log.push(msg);
+  $('bResult').innerHTML = `<h2 style="margin:0 0 6px">Battle ended</h2><div class="hint">${esc(msg)}<br>No XP for an unfinished battle.</div>`;
+  $('bNext').textContent = 'Back to the arena';
+  $('bMoves').style.display = 'none'; $('bEnd').style.display = 'block';
+  stopLive(false); updateBattleUI();
+}
+function leaveLive(){
+  if(!B || B.mode !== 'live') return;
+  if(!B.over && NET) NET.update(B.path, {status:'left', leftBy:B.side}).catch(()=>{});
+  stopLive(false);
+  $('battle').classList.remove('on'); B = null; commit();
+}
+function onRoom(room, err){
+  if(err) return;
+  const side = LIVE.side;
+  if(!room){ if(B && B.mode === 'live' && !B.over) liveAbort('The room was closed.'); else if(LIVE.state === 'hosting'){ stopLive(false); toast('Room closed.'); } return; }
+  if(room.status === 'left' && room.leftBy !== side){
+    if(B && B.mode === 'live' && !B.over) liveAbort('Your opponent left the battle.');
+    else if(LIVE.state === 'hosting'){ stopLive(true); toast('Your friend left.'); }
+    return;
+  }
+  if(room.status === 'battle' && room.guest && (!B || B.mode !== 'live')){
+    if(B){ toast('Finish your current battle first.'); return; }
+    const me = cardFighter(side === 'h' ? room.host : room.guest), foe = cardFighter(side === 'h' ? room.guest : room.host);
+    LIVE.state = 'battle'; renderLive();
+    B = {mode:'live', round:0, side, path:'rooms/'+LIVE.code, lastRes:-1, resolving:false};
+    startBattle(foe, me);
+    return;
+  }
+  if(!B || B.mode !== 'live') return;
+  // The host is the referee: it resolves each round and publishes the result.
+  if(side === 'h' && room.mv && room.mv.h && room.mv.g && room.round === B.round && !B.resolving){
+    B.resolving = true;
+    const ev = resolveRound(B.me, B.foe, room.mv.h, room.mv.g).map(e => ({who:e.who, k:e.k, miss:!!e.miss, msg:e.msg, hp:e.hp}));
+    const done = B.me.hp <= 0 || B.foe.hp <= 0;
+    const res = {r:B.round, ev, st:{h:[B.me.hp, B.me.en], g:[B.foe.hp, B.foe.en]}};
+    B.lastRes = B.round; B.round++;
+    NET.update(B.path, {res, mv:{h:null, g:null}, round:B.round, status: done ? 'done' : 'battle', winner: done ? (B.me.hp > 0 ? 'h' : 'g') : null})
+      .catch(netErr).finally(() => { if(B) B.resolving = false; });
+    playEvents(ev);
+    return;
+  }
+  // The guest replays the host's result from its own side.
+  if(side === 'g' && room.res && room.res.r > B.lastRes){
+    const R = room.res; B.lastRes = R.r; B.round = R.r + 1;
+    B.me.hp = R.st.g[0]; B.me.en = R.st.g[1]; B.foe.hp = R.st.h[0]; B.foe.en = R.st.h[1];
+    playEvents(R.ev.map(e => ({who: e.who === 'me' ? 'foe' : 'me', k:e.k, miss:e.miss, msg:e.msg, hp:[e.hp[1], e.hp[0]]})));
+  }
+}
+function renderLive(){
+  const box = $('liveBox'); if(!box) return;
+  const block = battleBlock();
+  if(LIVE.state === 'connecting') box.innerHTML = '<div class="hint" style="text-align:center; padding:10px">Connecting...</div>';
+  else if(LIVE.state === 'hosting') box.innerHTML = `<div class="hint" style="text-align:center">Your room code</div><div class="bigcode">${LIVE.code}</div>
+    <div class="hint" style="text-align:center">Waiting for a friend to join. Keep this screen open.</div>
+    <div class="two"><button class="ghost" data-act="shareRoom">Share code</button><button class="ghost" data-act="cancelRoom">Cancel</button></div>`;
+  else if(LIVE.state === 'battle') box.innerHTML = '<div class="hint" style="text-align:center; padding:10px">Battle in progress...</div>';
+  else box.innerHTML = `<div class="hint">Both phones need internet. One of you creates a room, the other joins with its code, and you pick moves at the same time.${block ? '<br><span style="color:#ff8a65">'+block+'</span>' : ''}</div>
+    <button class="primary" data-act="hostRoom" ${block ? 'disabled' : ''}>Create a room</button>
+    <div class="two"><input id="liveCode" placeholder="Room code" maxlength="5" autocapitalize="characters" style="text-transform:uppercase"><button class="ghost" data-act="joinRoom" ${block ? 'disabled' : ''}>Join</button></div>`;
+}
+
+/* ----- cloud backup ----- */
+const fmtCode = t => t.match(/.{1,4}/g).join('-');
+function autoBackup(){
+  const c = S && S.cloud;
+  if(c && c.token && c.auto && navigator.onLine && Date.now() - (c.last||0) > 120000) backupNow(true);
+}
+async function backupNow(quiet){
+  if(!S.cloud) S.cloud = {token:null, auto:true, last:0};
+  const c = S.cloud;
+  if(!c.token) c.token = randCode(24);
+  c.last = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(_){}
+  try {
+    const n = await net();
+    await n.set('backups/'+c.token, {data:JSON.stringify(S), name:petName(), at:Date.now()});
+    c.ok = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(_){}
+    if(!quiet) toast('Backed up to the cloud');
+  } catch(e){ if(!quiet) netErr(e); }
+  if(currentTab === 'settings') renderCloud();
+}
+let restoreArmed = false;
+async function restoreFrom(){
+  const t = ($('restoreCode').value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if(t.length !== 24){ toast('Backup codes are 24 letters and numbers.'); return; }
+  if(!restoreArmed){ restoreArmed = true; toast('Tap Restore again. This replaces the pet on this phone.'); setTimeout(() => restoreArmed = false, 4000); return; }
+  restoreArmed = false;
+  try {
+    const n = await net(), d = await n.get('backups/'+t);
+    if(!d){ toast('No backup found for that code.'); return; }
+    const data = JSON.parse(d.data); if(data.v !== 1) throw new Error('bad backup');
+    S = data; normalize(); S.cloud = Object.assign(S.cloud || {}, {token:t, auto:true});
+    $('nameModal').classList.remove('on');
+    commit(); toast('Welcome back, '+petName()+'!');
+  } catch(e){ netErr(e); }
+}
+function renderCloud(){
+  const c = S.cloud, box = $('cloudBox'); if(!box) return;
+  const restore = `<details style="margin-top:4px"><summary class="hint" style="cursor:pointer">Restore a pet from a backup code</summary>
+    <div class="form" style="margin-top:8px"><input id="restoreCode" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"><button class="ghost" data-act="restore">Restore</button></div></details>`;
+  if(!c || !c.token){
+    box.innerHTML = `<b style="font-size:14px">Cloud backup</b><div class="hint">Keeps a copy of your pet online so you can get it back on a new phone.</div>
+      <button class="primary" data-act="backupNow">Turn on cloud backup</button>${restore}`;
+    return;
+  }
+  const when = c.ok ? new Date(c.ok).toLocaleString(undefined, {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}) : 'not yet';
+  box.innerHTML = `<b style="font-size:14px">Cloud backup</b>
+    <div class="hint">Last backup: ${when}. ${c.auto ? 'Backs up on its own every few minutes while you use the app.' : 'Automatic backup is off.'}</div>
+    <div class="hint">Your backup code. Keep it somewhere safe, like a note or password manager. Anyone with this code can load a copy of your pet.</div>
+    <div class="code">${fmtCode(c.token)}</div>
+    <div class="two"><button class="ghost" data-act="backupNow">Back up now</button><button class="ghost" data-act="copyBackup">Copy code</button></div>
+    <button class="ghost" data-act="autoToggle">${c.auto ? 'Turn off automatic backup' : 'Turn on automatic backup'}</button>${restore}`;
+}
+const ACTS = {
+  hostRoom, joinRoom,
+  cancelRoom: () => stopLive(true),
+  shareRoom: () => shareText('Join my Growbit live battle! Room code: '+LIVE.code),
+  backupNow: () => backupNow(false),
+  copyBackup: () => shareText(fmtCode(S.cloud.token), true),
+  autoToggle: () => { S.cloud.auto = !S.cloud.auto; commit(); },
+  restore: restoreFrom
+};
+
+/* ================= REMINDERS ================= */
+async function notify(key, title, body, gapMin){
+  if(!S.settings.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const last = S.lastNotif[key] || 0; if(Date.now() - last < gapMin*60000) return;
+  S.lastNotif[key] = Date.now(); save();
+  try { const reg = await navigator.serviceWorker.ready; reg.showNotification(title, {body, icon:'icons/icon-192.png', badge:'icons/icon-192.png', tag:key}); }
+  catch(e){ try { new Notification(title, {body}); } catch(_){} }
+}
+function checkReminders(){
+  if(S.species === 'egg' || isAsleep(new Date())) return;
+  const n = petName();
+  if(S.hunger <= 1) notify('hungry', n+' is hungry', 'Have you eaten? Log a meal to feed you both.', 120);
+  if(S.sick) notify('sick', n+' is sick', 'Open the app and tap HEAL.', 180);
+  const w = S.habits.find(h => h.id === 'water'), every = S.settings.water;
+  if(w && every && (todayLog().water||0) < w.target) notify('water', 'Water break', n+' says: grab a glass of water.', every*60);
+}
+
+/* ================= EVENTS ================= */
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  if(b.dataset.habit) doHabit(b.dataset.habit);
+  else if(b.dataset.undo) undoHabit(b.dataset.undo);
+  else if(b.dataset.task) completeTask(b.dataset.task);
+  else if(b.dataset.deltask){ if(confirmDel(b)){ S.tasks = S.tasks.filter(t => t.id !== b.dataset.deltask); commit(); } }
+  else if(b.dataset.delhabit){ if(confirmDel(b)){ S.habits = S.habits.filter(h => h.id !== b.dataset.delhabit); commit(); } }
+  else if(b.dataset.train) startTraining(b.dataset.train);
+  else if(b.dataset.move) roundPlay(b.dataset.move);
+  else if(b.dataset.act && ACTS[b.dataset.act]) ACTS[b.dataset.act]();
+  else if(b.dataset.cup) enterCup(+b.dataset.cup);
+  else if(b.dataset.rival) fightRival(b.dataset.rival);
+  else if(b.dataset.use) useItem(b.dataset.use);
+  else if(b.dataset.delrival){ if(confirmDel(b)){ S.rivals = S.rivals.filter(r => r.id !== b.dataset.delrival); commit(); } }
+  else if(b.dataset.tab){ currentTab = b.dataset.tab;
+    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.id === 'tab-'+currentTab));
+    renderAll(); window.scrollTo({top:0}); }
+});
+// two-tap delete instead of a browser dialog
+function confirmDel(b){ if(b.dataset.armed){ return true; } b.dataset.armed = '1'; b.textContent = '?'; b.style.background = '#e4572e'; b.style.color = '#fff'; setTimeout(()=>{ if(b.isConnected){ delete b.dataset.armed; b.textContent = '✕'; b.style.background=''; b.style.color=''; } }, 2500); return false; }
+
+$('btnClean').onclick = () => { if(!S.poop) return; S.poop = 0; S.timers.dirty = 0; addLog('Cleaned up.'); anim('happy'); commit(); };
+$('btnHeal').onclick = () => { if(!S.sick) return; S.sick = false; S.sickMin = 0; addLog(petName()+' feels better.'); anim('happy'); toast('All better!'); commit(); };
+$('btnPlay').onclick = () => { S.lastPlay = Date.now(); S.joy = Math.min(4, S.joy+1); anim('happy'); toast(petName()+' loved that!'); commit(); };
+$('hitBtn').onclick = hit;
+$('bNext').onclick = battleNext;
+$('bLeave').onclick = leaveLive;
+$('addRival').onclick = addRival;
+$('shareCode').onclick = shareCode;
+$('copyCode').onclick = copyCode;
+$('hCat').innerHTML = catOptions('body'); $('tCat').innerHTML = catOptions('mind');
+$('hAdd').onclick = () => { const name = $('hName').value.trim(); if(!name) return;
+  const target = +$('hTarget').value; S.habits.push({id:uid(), name, cat:$('hCat').value, target, xp: target > 1 ? 6 : 15});
+  $('hName').value = ''; toast('Habit added'); commit(); };
+$('tAdd').onclick = () => { const name = $('tName').value.trim(); if(!name){ $('tName').focus(); return; }
+  S.tasks.unshift({id:uid(), name, cat:$('tCat').value, xp:+$('tSize').value, repeat:$('tRepeat').value, doneOn:null});
+  $('tName').value = ''; toast('Quest added'); commit(); };
+$('tName').addEventListener('keydown', e => { if(e.key === 'Enter') $('tAdd').click(); });
+$('sSave').onclick = () => { S.name = $('sName').value.trim().slice(0,16); S.settings.bed = +$('sBed').value; S.settings.wake = +$('sWake').value; toast('Saved'); commit(); };
+$('sWater').onchange = () => { S.settings.water = +$('sWater').value; save(); };
+$('sNotify').onclick = async () => {
+  if(S.settings.notify){ S.settings.notify = false; commit(); return; }
+  if(!('Notification' in window)){ toast('Notifications not supported here'); return; }
+  const p = await Notification.requestPermission();
+  S.settings.notify = p === 'granted'; toast(p === 'granted' ? 'Reminders on' : 'Permission was not given'); commit();
+};
+$('sExport').onclick = () => { const blob = new Blob([JSON.stringify(S)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'growbit-backup-'+S.day+'.json'; a.click(); };
+$('sImport').onclick = () => $('sFile').click();
+$('sFile').onchange = async e => { const f = e.target.files[0]; if(!f) return;
+  try { const d = JSON.parse(await f.text()); if(d.v !== 1) throw 0; S = d; commit(); toast('Backup restored'); } catch(_){ toast('That file did not work'); } };
+let resetArmed = false;
+$('sReset').onclick = () => { if(!resetArmed){ resetArmed = true; $('sReset').textContent = 'Tap again to confirm. This cannot be undone.'; setTimeout(()=>{resetArmed=false; $('sReset').textContent='Start over with a new egg';}, 3000); return; }
+  S = newState(); save(); resetArmed = false; $('sReset').textContent = 'Start over with a new egg'; $('nameModal').classList.add('on'); renderAll(); };
+$('firstGo').onclick = () => { S.name = $('firstName').value.trim().slice(0,16); $('nameModal').classList.remove('on'); addLog('A new egg arrived'+(S.name?': '+S.name:'')+'.'); commit(); };
+
+/* ================= BOOT ================= */
+load();
+simulate(Date.now()); checkEvolve(); save();
+if(!S.name && S.species === 'egg' && !S.log.length) $('nameModal').classList.add('on');
+renderAll(); render();
+setInterval(render, 500);
+setInterval(() => { simulate(Date.now()); checkEvolve(); save(); renderHeader(); checkReminders(); }, 30000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden){ simulate(Date.now()); checkEvolve(); commit(); } });
+if('serviceWorker' in navigator && location.protocol !== 'file:'){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
+</script>
+</body>
+</html>
